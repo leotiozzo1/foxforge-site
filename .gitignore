@@ -1,0 +1,24 @@
+# Segredos: nunca neste repositório, que é público.
+.env
+.env.*
+*.env
+*.jks
+*.keystore
+*.p12
+*.pem
+*.key
+key.properties
+.ssh/
+*credentials*.json
+service-account*.json
+*-service-account.json
+google-services.json
+admob-ids.json
+ump-debug.json
+
+# Sistema e editores
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log
