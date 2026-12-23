@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Somente leitura: o CI não precisa escrever nada no repositório.
+permissions:
+  contents: read
+
+jobs:
+  # Busca de segredos (senhas, tokens, chaves) em todo o histórico do Git. O mesmo gitleaks do
+  # repositório studio: binário oficial do release, versão fixa e checksum conferido.
+  secret-scan:
+    name: secret-scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GITLEAKS_VERSION: 8.30.1
+      # SHA-256 de gitleaks_8.30.1_linux_x64.tar.gz (do gitleaks_8.30.1_checksums.txt oficial).
+      GITLEAKS_SHA256: 551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb
+    steps:
+      # Histórico completo (fetch-depth: 0) para varrer todos os commits.
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Instalar gitleaks (versão fixa, checksum conferido)
+        working-directory: ${{ runner.temp }}
+        run: |
+          set -euo pipefail
+          file="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -sSfL --retry 3 -o "$file" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${file}"
+          # Para o job se o arquivo baixado não for exatamente o esperado.
+          echo "${GITLEAKS_SHA256}  ${file}" | sha256sum --check --strict -
+          mkdir -p gitleaks-bin
+          tar -xzf "$file" -C gitleaks-bin gitleaks
+          echo "${{ runner.temp }}/gitleaks-bin" >> "$GITHUB_PATH"
+
+      - name: Versão do gitleaks
+        run: gitleaks version
+
+      # --redact: nunca mostra o segredo no log. --exit-code 1: falha o CI se achar algo.
+      - name: gitleaks (todo o histórico)
+        run: gitleaks git --no-banner --redact --verbose --exit-code 1 .
